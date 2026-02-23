@@ -183,7 +183,8 @@ Output ONLY valid JSON array with this schema:
 Rules:
 - Each skill captures a recurring pattern, workflow, or lesson learned
 - Skills should be actionable instructions, not just observations
-- Update existing skills if the sessions provide new information
+- ONLY return NEW skills or skills that CHANGED based on the new sessions. Do NOT re-emit existing skills that have no updates.
+- To update an existing skill, use the same "name" and include the full updated body
 - Set confidence based on how many sessions support the pattern (1=low, 2=medium, 3+=high)
 - Use kebab-case for skill names
 - The body should be practical Markdown with numbered steps where appropriate
@@ -204,9 +205,10 @@ Generate a JSON array of new or updated skills."
         --arg model "$EPISODIC_OPUS_MODEL" \
         --arg system "$system_prompt" \
         --arg user "$user_prompt" \
+        --arg max_tokens "$EPISODIC_SYNTHESIS_MAX_TOKENS" \
         '{
             model: $model,
-            max_tokens: 4096,
+            max_tokens: ($max_tokens | tonumber),
             system: $system,
             messages: [{
                 role: "user",
@@ -234,6 +236,14 @@ Generate a JSON array of new or updated skills."
         local error_msg
         error_msg=$(echo "$response" | jq -r '.error.message // "unknown error"' 2>/dev/null)
         episodic_log "ERROR" "Opus API error: $error_type - $error_msg"
+        return 1
+    fi
+
+    # Check if output was truncated
+    local stop_reason
+    stop_reason=$(echo "$response" | jq -r '.stop_reason // empty' 2>/dev/null)
+    if [[ "$stop_reason" == "max_tokens" ]]; then
+        episodic_log "ERROR" "Opus response truncated (hit max_tokens=$EPISODIC_SYNTHESIS_MAX_TOKENS). Increase EPISODIC_SYNTHESIS_MAX_TOKENS."
         return 1
     fi
 
