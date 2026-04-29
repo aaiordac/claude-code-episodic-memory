@@ -3,6 +3,7 @@
 # No API calls here; full summaries happen on a later SessionStart catch-up.
 
 EPISODIC_ROOT="${EPISODIC_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+export EPISODIC_ROOT
 
 # Skip if not installed.
 [[ -f "$EPISODIC_ROOT/bin/episodic-archive" ]] || exit 0
