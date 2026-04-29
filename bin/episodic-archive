@@ -12,7 +12,7 @@ usage() {
     cat <<EOF
 Usage: episodic-archive [OPTIONS] [SESSION_PATH]
 
-Archive a Claude Code session JSONL file.
+Archive a Claude Code or Codex session JSONL file.
 
 Options:
   --previous          Archive the most recent session for current project dir
@@ -44,16 +44,8 @@ archive_session() {
     local project_dir
     project_dir=$(basename "$(dirname "$jsonl_path")")
 
-    # Quick project label for log messages (full derivation happens later)
+    # Quick project label for early log messages (full derivation happens later)
     local project_label="${project_override:-$(echo "$project_dir" | rev | cut -d'-' -f1 | rev)}"
-
-    # Check if already archived
-    if episodic_db_is_archived "$session_file"; then
-        episodic_log "INFO" "[$project_label] Session $session_file already archived, skipping"
-        return 0
-    fi
-
-    episodic_log "INFO" "[$project_label] Archiving session: $session_file"
 
     # Extract metadata
     local metadata
@@ -63,13 +55,14 @@ archive_session() {
         return 1
     fi
 
-    local session_id first_prompt message_count user_count assistant_count git_branch created_at modified_at
+    local session_id first_prompt message_count user_count assistant_count git_branch metadata_cwd created_at modified_at
     session_id=$(echo "$metadata" | jq -r '.session_id')
     first_prompt=$(echo "$metadata" | jq -r '.first_prompt')
     message_count=$(echo "$metadata" | jq -r '.message_count')
     user_count=$(echo "$metadata" | jq -r '.user_message_count')
     assistant_count=$(echo "$metadata" | jq -r '.assistant_message_count')
     git_branch=$(echo "$metadata" | jq -r '.git_branch')
+    metadata_cwd=$(echo "$metadata" | jq -r '.cwd // empty')
     created_at=$(echo "$metadata" | jq -r '.created_at')
     modified_at=$(echo "$metadata" | jq -r '.modified_at')
 
@@ -78,14 +71,31 @@ archive_session() {
         session_id="$session_file"
     fi
 
+    if [[ -z "$project_override" && -n "$metadata_cwd" && "$metadata_cwd" != "null" ]]; then
+        project_label=$(basename "$metadata_cwd")
+    fi
+
+    # Check if already archived after metadata extraction. Codex rollout
+    # filenames include timestamps; the true session id lives in session_meta.
+    if episodic_db_is_archived "$session_id"; then
+        episodic_log "INFO" "[$project_label] Session $session_id already archived, skipping"
+        return 0
+    fi
+
+    episodic_log "INFO" "[$project_label] Archiving session: $session_id"
+
     # Derive project name (prefer explicit override, e.g. from CWD)
     local project project_path
     if [[ -n "$project_override" ]]; then
         project="$project_override"
+        project_path="${CWD:-$metadata_cwd}"
+    elif [[ -n "$metadata_cwd" && "$metadata_cwd" != "null" ]]; then
+        project=$(basename "$metadata_cwd")
+        project_path="$metadata_cwd"
     else
         project=$(episodic_project_from_path "$project_dir")
+        project_path=$(episodic_project_path_from_dir "$project_dir")
     fi
-    project_path=$(episodic_project_path_from_dir "$project_dir")
 
     # Calculate duration
     local duration=0
@@ -290,17 +300,31 @@ case "$MODE" in
     current)
         # Archive the current session by ID (used by stop hook)
         CWD="${CWD:-$(pwd)}"
-        CURRENT_SESSION="${CLAUDE_SESSION_ID:-}"
+        CURRENT_SESSION="${CLAUDE_SESSION_ID:-${CODEX_SESSION_ID:-}}"
+        SESSION_FILE=""
 
-        if [[ -z "$CURRENT_SESSION" ]]; then
-            episodic_log "INFO" "CLAUDE_SESSION_ID not set, skipping --current"
+        # Codex hooks provide the materialized rollout path directly.
+        if [[ -n "${CODEX_TRANSCRIPT_PATH:-}" && -f "${CODEX_TRANSCRIPT_PATH:-}" ]]; then
+            SESSION_FILE="$CODEX_TRANSCRIPT_PATH"
+        elif [[ -n "${TRANSCRIPT_PATH:-}" && -f "${TRANSCRIPT_PATH:-}" ]]; then
+            SESSION_FILE="$TRANSCRIPT_PATH"
+        fi
+
+        if [[ -z "$CURRENT_SESSION" && -z "$SESSION_FILE" ]]; then
+            episodic_log "INFO" "No current session id or transcript path set, skipping --current"
             exit 0
         fi
 
-        PROJECT_DIR_NAME=$(echo "$CWD" | tr '/' '-')
-        SESSION_FILE="$EPISODIC_CLAUDE_PROJECTS/$PROJECT_DIR_NAME/${CURRENT_SESSION}.jsonl"
+        if [[ -z "$SESSION_FILE" && -n "${CLAUDE_SESSION_ID:-}" ]]; then
+            PROJECT_DIR_NAME=$(echo "$CWD" | tr '/' '-')
+            SESSION_FILE="$EPISODIC_CLAUDE_PROJECTS/$PROJECT_DIR_NAME/${CURRENT_SESSION}.jsonl"
+        fi
 
-        if [[ ! -f "$SESSION_FILE" ]]; then
+        if [[ -z "$SESSION_FILE" && -n "$CURRENT_SESSION" && -d "$EPISODIC_CODEX_SESSIONS" ]]; then
+            SESSION_FILE=$(find "$EPISODIC_CODEX_SESSIONS" -type f -name "rollout-*-${CURRENT_SESSION}.jsonl" -print -quit 2>/dev/null || true)
+        fi
+
+        if [[ -z "$SESSION_FILE" || ! -f "$SESSION_FILE" ]]; then
             episodic_log "INFO" "Session file not found: $SESSION_FILE"
             exit 0
         fi
@@ -308,6 +332,9 @@ case "$MODE" in
         # Detect resumed sessions: if message count grew, reset status so
         # archive_session re-processes it and catch-up re-summarizes it.
         CURRENT_MSG_COUNT=$(jq -s 'length' "$SESSION_FILE" 2>/dev/null || echo 0)
+        if [[ -z "$CURRENT_SESSION" ]]; then
+            CURRENT_SESSION=$(episodic_extract_metadata "$SESSION_FILE" | jq -r '.session_id // empty')
+        fi
         STORED_MSG_COUNT=$(episodic_db_exec "SELECT COALESCE(message_count, 0) FROM sessions WHERE id='$(episodic_sql_escape "$CURRENT_SESSION")';" 2>/dev/null || echo 0)
         STORED_MSG_COUNT="${STORED_MSG_COUNT:-0}"
         if [[ "$STORED_MSG_COUNT" -gt 0 && "$CURRENT_MSG_COUNT" -gt "$STORED_MSG_COUNT" ]]; then
@@ -418,13 +445,12 @@ case "$MODE" in
             exit 1
         fi
         count=0
-        for f in "$TARGET"/*.jsonl; do
-            [[ -f "$f" ]] || continue
+        while IFS= read -r f; do
             # Skip subagent directories
             [[ "$f" == *"/subagents/"* ]] && continue
             archive_session "$f" "$SKIP_SUMMARY" "$DRY_RUN"
             count=$((count + 1))
-        done
+        done < <(find "$TARGET" -type f -name '*.jsonl' 2>/dev/null | sort)
         echo "Processed $count sessions"
         ;;
 

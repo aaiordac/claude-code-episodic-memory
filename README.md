@@ -458,6 +458,29 @@ cd ~/.claude/episodic-memory
 4. Install `/recall` skill
 5. Prompt for knowledge repo URL (optional, can configure later)
 
+### Codex Hook Setup
+
+The extractor auto-detects Claude Code transcripts and Codex rollout transcripts. There is no source switch in config; use the Codex adapter scripts from Codex hooks:
+
+```toml
+[features]
+codex_hooks = true
+
+[hooks]
+
+[[hooks.SessionStart]]
+[[hooks.SessionStart.hooks]]
+type = "command"
+command = "bash ~/.claude/episodic-memory/hooks/adapters/codex-session-start.sh"
+timeout = 15
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = "command"
+command = "bash ~/.claude/episodic-memory/hooks/adapters/codex-stop.sh"
+timeout = 10
+```
+
 ### Configure Knowledge Repo (optional but recommended)
 
 ```bash
@@ -510,6 +533,9 @@ EPISODIC_ARCHIVE_DIR="${EPISODIC_ARCHIVE_DIR:-$HOME/.claude/episodic-memory/arch
 
 # Claude projects directory (where sessions live)
 EPISODIC_CLAUDE_PROJECTS="${EPISODIC_CLAUDE_PROJECTS:-$HOME/.claude/projects}"
+
+# Codex rollout sessions directory
+EPISODIC_CODEX_SESSIONS="${EPISODIC_CODEX_SESSIONS:-$HOME/.codex/sessions}"
 
 # Knowledge repo (Git-backed, the source of truth for skills)
 EPISODIC_KNOWLEDGE_REPO="${EPISODIC_KNOWLEDGE_REPO:-}"  # git URL, set during install

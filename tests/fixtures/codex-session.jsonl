@@ -1,0 +1,9 @@
+{"timestamp":"2026-04-29T18:21:59.132Z","type":"session_meta","payload":{"id":"codex-session-001","timestamp":"2026-04-29T18:21:51.654Z","cwd":"/home/user/codex-project","originator":"codex-tui","cli_version":"0.125.0","source":"cli","model_provider":"openai","base_instructions":{"text":"base instructions"}}}
+{"timestamp":"2026-04-29T18:21:59.133Z","type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"developer bootstrap should not be extracted"}]}}
+{"timestamp":"2026-04-29T18:21:59.134Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"AGENTS.md bootstrap should not be first prompt"}]}}
+{"timestamp":"2026-04-29T18:22:00.000Z","type":"event_msg","payload":{"type":"user_message","message":"build codex support","images":[],"local_images":[],"text_elements":[]}}
+{"timestamp":"2026-04-29T18:22:01.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"I will inspect the transcript format."}],"phase":"commentary"}}
+{"timestamp":"2026-04-29T18:22:02.000Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"jq . sample.jsonl\"}","call_id":"call-1"}}
+{"timestamp":"2026-04-29T18:22:03.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call-1","output":"session_meta and event_msg records found"}}
+{"timestamp":"2026-04-29T18:22:04.000Z","type":"response_item","payload":{"type":"reasoning","summary":[],"encrypted_content":"ignore this"}}
+{"timestamp":"2026-04-29T18:22:05.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Codex support is ready."}],"phase":"final_answer"}}

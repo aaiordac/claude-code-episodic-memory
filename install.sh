@@ -60,6 +60,9 @@ echo ""
 echo "Setting permissions..."
 chmod +x "$EPISODIC_ROOT"/bin/*
 chmod +x "$EPISODIC_ROOT"/hooks/*.sh
+if compgen -G "$EPISODIC_ROOT/hooks/adapters/*.sh" >/dev/null; then
+    chmod +x "$EPISODIC_ROOT"/hooks/adapters/*.sh
+fi
 chmod +x "$EPISODIC_ROOT"/install.sh
 chmod +x "$EPISODIC_ROOT"/uninstall.sh
 echo "  ✓ Scripts are executable"

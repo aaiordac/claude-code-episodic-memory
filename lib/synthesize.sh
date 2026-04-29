@@ -170,7 +170,7 @@ episodic_synthesize() {
     # Require API key for actual synthesis
     episodic_require_api_key || return 1
 
-    local system_prompt='You analyze Claude Code session histories and generate reusable project-specific skills.
+    local system_prompt='You analyze coding-agent session histories and generate reusable project-specific skills.
 
 Output ONLY valid JSON array with this schema:
 [{

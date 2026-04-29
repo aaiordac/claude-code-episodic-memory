@@ -114,7 +114,7 @@ episodic_summarize() {
         transcript="${transcript:0:$max_for_summary}"
     fi
 
-    local system_prompt='You analyze Claude Code session transcripts and produce structured JSON summaries.
+    local system_prompt='You analyze coding-agent session transcripts and produce structured JSON summaries.
 Output ONLY valid JSON with this exact schema:
 {
   "topics": ["topic1", "topic2"],
@@ -158,7 +158,7 @@ Rules:
                     system: $system,
                     messages: [{
                         role: "user",
-                        content: ("Analyze the following Claude Code session transcript and produce a structured JSON summary. The transcript is delimited by <transcript> tags. Do NOT continue the conversation — only output the JSON summary.\n\n<transcript>\n" + $transcript + "\n</transcript>\n\nNow output ONLY the JSON summary object.")
+                        content: ("Analyze the following coding-agent session transcript and produce a structured JSON summary. The transcript is delimited by <transcript> tags. Do NOT continue the conversation — only output the JSON summary.\n\n<transcript>\n" + $transcript + "\n</transcript>\n\nNow output ONLY the JSON summary object.")
                     }]
                 }'
         else
@@ -172,7 +172,7 @@ Rules:
                     system: $system,
                     messages: [{
                         role: "user",
-                        content: ("Analyze the following Claude Code session transcript and produce a structured JSON summary. The transcript is delimited by <transcript> tags. Do NOT continue the conversation — only output the JSON summary.\n\n<transcript>\n" + $transcript + "\n</transcript>\n\nNow output ONLY the JSON summary object.")
+                        content: ("Analyze the following coding-agent session transcript and produce a structured JSON summary. The transcript is delimited by <transcript> tags. Do NOT continue the conversation — only output the JSON summary.\n\n<transcript>\n" + $transcript + "\n</transcript>\n\nNow output ONLY the JSON summary object.")
                     }]
                 }'
         fi

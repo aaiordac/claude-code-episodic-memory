@@ -6,6 +6,7 @@ EPISODIC_ROOT="${EPISODIC_ROOT:-$HOME/.claude/episodic-memory}"
 EPISODIC_DB="${EPISODIC_DB:-$HOME/.claude/memory/episodic.db}"
 EPISODIC_ARCHIVE_DIR="${EPISODIC_ARCHIVE_DIR:-$HOME/.claude/episodic-memory/archives}"
 EPISODIC_CLAUDE_PROJECTS="${EPISODIC_CLAUDE_PROJECTS:-$HOME/.claude/projects}"
+EPISODIC_CODEX_SESSIONS="${EPISODIC_CODEX_SESSIONS:-$HOME/.codex/sessions}"
 
 # Summary model: used for session summarization
 # Default: Haiku 4.5 (fast, cheap). Override with any Anthropic model ID.

@@ -25,6 +25,7 @@ regression_tests=(
     "test-fts5-escape"
     "test-insert-session-escape"
     "test-git-conflict-safety"
+    "test-codex-extract"
     "test-archive-current"
     "test-archive-catchup"
 )

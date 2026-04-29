@@ -11,6 +11,7 @@ export EPISODIC_LOG="$TEST_DIR/test.log"
 export EPISODIC_KNOWLEDGE_DIR="$TEST_DIR/knowledge"
 export EPISODIC_ARCHIVE_DIR="$TEST_DIR/archives"
 export EPISODIC_CLAUDE_PROJECTS="$TEST_DIR/projects"
+export EPISODIC_CODEX_SESSIONS="$TEST_DIR/codex-sessions"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/db.sh"
@@ -121,6 +122,35 @@ episodic_db_update_log "$SESSION_ID" "complete"
 "$SCRIPT_DIR/../bin/episodic-archive" --current --no-summary >/dev/null 2>&1
 final_status=$(episodic_db_exec "SELECT status FROM archive_log WHERE session_id='$SESSION_ID';")
 assert_eq "Status stays complete" "complete" "$final_status"
+
+# Test 7: Codex hook path archives current rollout by transcript_path
+echo ""
+echo "Test 7: Codex --current archives transcript_path"
+unset CLAUDE_SESSION_ID
+export CODEX_SESSION_ID="codex-session-001"
+export CODEX_TRANSCRIPT_PATH="$SCRIPT_DIR/fixtures/codex-session.jsonl"
+export CWD="/home/user/codex-project"
+"$SCRIPT_DIR/../bin/episodic-archive" --current --no-summary >/dev/null 2>&1
+
+codex_count=$(episodic_db_exec "SELECT count(*) FROM sessions WHERE id='codex-session-001';")
+assert_eq "Codex session archived" "1" "$codex_count"
+
+codex_project=$(episodic_db_exec "SELECT project FROM sessions WHERE id='codex-session-001';")
+assert_eq "Codex project from CWD" "codex-project" "$codex_project"
+
+codex_path=$(episodic_db_exec "SELECT project_path FROM sessions WHERE id='codex-session-001';")
+assert_eq "Codex project path from metadata" "/home/user/codex-project" "$codex_path"
+
+# Test 8: Codex fallback locates rollout by session id under EPISODIC_CODEX_SESSIONS
+echo ""
+echo "Test 8: Codex --current locates rollout by session id"
+mkdir -p "$EPISODIC_CODEX_SESSIONS/2026/04/29"
+cp "$SCRIPT_DIR/fixtures/codex-session.jsonl" "$EPISODIC_CODEX_SESSIONS/2026/04/29/rollout-2026-04-29T18-21-51-codex-session-001.jsonl"
+unset CODEX_TRANSCRIPT_PATH
+episodic_db_update_log "codex-session-001" "pending"
+"$SCRIPT_DIR/../bin/episodic-archive" --current --no-summary >/dev/null 2>&1
+codex_status=$(episodic_db_exec "SELECT status FROM archive_log WHERE session_id='codex-session-001';")
+assert_eq "Codex fallback re-archives by id" "no_summary" "$codex_status"
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
